@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SmallDrive · Efficient VLA for Autonomous Driving</title>
+<meta name="description" content="SmallDrive: an efficient Vision-Language-Action model for autonomous driving via flow matching. 0.399 s end-to-end latency, 10× faster than NVIDIA's OmniDrive, on par with state-of-the-art open-loop planning. GCPR 2026.">
+<meta name="theme-color" content="#070a14">
+<meta property="og:type" content="website">
+<meta property="og:title" content="SmallDrive: An Efficient Vision-Language-Action Model for Autonomous Driving via Flow Matching">
+<meta property="og:description" content="A 1.1B-parameter VLA that plans trajectories with a flow-matching expert: 10× faster than NVIDIA's OmniDrive, on par with SOTA on nuScenes. GCPR 2026.">
+<meta property="og:url" content="https://smalldrive-website-website.vercel.app/">
+<meta property="og:image" content="https://smalldrive-website-website.vercel.app/assets/img/og.jpg">
+<link rel="canonical" href="https://smalldrive-website-website.vercel.app/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' x2='1' y1='1' y2='0'%3E%3Cstop offset='0' stop-color='%237c3aed'/%3E%3Cstop offset='1' stop-color='%2322d3ee'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%23070a14'/%3E%3Cpath d='M18 50 C18 30 30 22 48 16' fill='none' stroke='url(%23g)' stroke-width='7' stroke-linecap='round'/%3E%3Ccircle cx='48' cy='16' r='6' fill='%2322d3ee'/%3E%3C/svg%3E">
+
+<script>
+  /* Set theme before paint to avoid a flash. */
+  (function () {
+    var t = 'dark';
+    try { t = localStorage.getItem('sd-theme') || 'dark'; } catch (e) {}
+    document.documentElement.setAttribute('data-theme', t);
+    document.documentElement.classList.add('js');
+  })();
+</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=JetBrains+Mono:wght@500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+<link rel="stylesheet" href="styles.css">
+<script defer src="app.js"></script>
+</head>
+<body>
+
+<!-- Icon sprite (Lucide-style strokes) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></symbol>
+    <symbol id="i-quote" viewBox="0 0 24 24"><path d="M7 7h4v4c0 3-1.5 5-4 6"/><path d="M15 7h4v4c0 3-1.5 5-4 6"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5Z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></symbol>
+    <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></symbol>
+    <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+    <symbol id="i-zoom" viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></symbol>
+    <symbol id="i-message" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.7 3.86a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></symbol>
+  </defs>
+</svg>
+
+<a class="skip" href="#main">Skip to content</a>
+<div class="progress" aria-hidden="true"><span></span></div>
+
+<!-- ============ NAV ============ -->
+<header class="nav" id="nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="#top" aria-label="SmallDrive, back to top">
+      <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="bm" x1="0" x2="1" y1="1" y2="0"><stop offset="0" stop-color="#7c3aed"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs><path d="M16 52 C16 30 30 20 50 14" fill="none" stroke="url(#bm)" stroke-width="8" stroke-linecap="round"/><circle cx="50" cy="14" r="7" fill="#22d3ee"/></svg>
+      <span>SmallDrive</span>
+    </a>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="#overview">Overview</a>
+      <a href="#method">Method</a>
+      <a href="#results">Results</a>
+      <a href="#examples">Examples</a>
+      <a href="#publications">Publications</a>
+    </nav>
+    <div class="nav-actions">
+      <button class="icon-btn" id="themeBtn" type="button" aria-label="Switch to light theme">
+        <svg class="ic ic-sun"><use href="#i-sun"/></svg><svg class="ic ic-moon"><use href="#i-moon"/></svg>
+      </button>
+      <a class="btn btn-sm btn-primary nav-cta" href="assets/SmallDrive-poster.pdf" download><svg class="ic"><use href="#i-download"/></svg>Poster</a>
+      <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mobileMenu">
+        <svg class="ic ic-open"><use href="#i-menu"/></svg><svg class="ic ic-close"><use href="#i-x"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="mobile-menu" id="mobileMenu" hidden>
+    <a href="#overview">Overview</a>
+    <a href="#method">Method</a>
+    <a href="#results">Results</a>
+    <a href="#examples">Examples</a>
+    <a href="#publications">Publications</a>
+    <a href="assets/SmallDrive-poster.pdf" download>Download poster (PDF)</a>
+  </div>
+</header>
+
+<main id="main">
+
+<!-- ============ HERO ============ -->
+<section class="hero" id="top">
+  <div class="hero-bg" aria-hidden="true"></div>
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <div class="pill" data-reveal><span class="dot"></span>GCPR 2026 · DFKI × Volkswagen</div>
+      <h1 data-reveal style="--d:1">
+        <span class="title grad-text">SmallDrive</span>
+        <span class="subtitle">An Efficient Vision-Language-Action Model for Autonomous Driving via&nbsp;Flow&nbsp;Matching</span>
+      </h1>
+      <p class="hero-lede" data-reveal style="--d:2">A 1.1B-parameter VLA that reads the scene <em>once</em>, then lets a flow-matching expert draw the trajectory. It plans on par with the state of the art, runs <strong>10× faster than NVIDIA's OmniDrive</strong>, and still explains its decisions in natural language when you ask.</p>
+      <ul class="authors" data-reveal style="--d:3">
+        <li>Atanas Poibrenski<sup>1</sup></li>
+        <li>Farzad Nozarian<sup>1</sup></li>
+        <li>Vahdat Abdelzad<sup>2</sup></li>
+        <li>Matthias Klusch<sup>1</sup></li>
+        <li>Christian Müller<sup>1</sup></li>
+        <li>Philipp Slusallek<sup>1</sup></li>
+      </ul>
+      <p class="affil" data-reveal style="--d:3"><sup>1</sup>German Research Center for Artificial Intelligence (DFKI), Saarbrücken &nbsp;·&nbsp; <sup>2</sup>Volkswagen Group of America, Innovation and Engineering Center California</p>
+      <div class="cta-row" data-reveal style="--d:4">
+        <a class="btn btn-primary" href="#method">Explore the method<svg class="ic"><use href="#i-arrow-right"/></svg></a>
+        <a class="btn btn-ghost" href="assets/SmallDrive-poster.pdf" download><svg class="ic"><use href="#i-download"/></svg>Poster (PDF)</a>
+        <a class="btn btn-ghost" href="#cite"><svg class="ic"><use href="#i-quote"/></svg>BibTeX</a>
+        <!-- TODO: add once public
+        <a class="btn btn-ghost" href="PAPER_URL"><svg class="ic"><use href="#i-download"/></svg>Paper</a>
+        <a class="btn btn-ghost" href="CODE_URL">Code</a>
+        -->
+      </div>
+    </div>
+
+    <!-- Flow-matching demo -->
+    <figure class="demo card" data-reveal style="--d:2" aria-labelledby="demoCap">
+      <div class="demo-head">
+        <span class="chip-sm"><span class="live"></span>Flow-matching trajectory expert</span>
+        <span class="mono demo-read" id="demoRead" aria-live="off">τ = 1.00 · step 10/10</span>
+      </div>
+      <div class="demo-stage">
+        <canvas id="flowCanvas" role="img" aria-label="Animated bird's-eye view: six noisy waypoints move along straight paths into a smooth right-turn trajectory for the ego vehicle over ten Euler steps."></canvas>
+      </div>
+      <div class="demo-ctrl">
+        <button class="icon-btn" id="flowPlay" type="button" aria-label="Pause animation"><svg class="ic ic-pause"><use href="#i-pause"/></svg><svg class="ic ic-play"><use href="#i-play"/></svg></button>
+        <label class="range">
+          <span class="sr-only">Euler step</span>
+          <input id="flowRange" type="range" min="0" max="10" step="1" value="10">
+        </label>
+        <button class="icon-btn" id="flowNoise" type="button" aria-label="Sample new noise"><svg class="ic"><use href="#i-shuffle"/></svg></button>
+      </div>
+      <figcaption id="demoCap">Noise <span class="mono">ε</span> flows along straight paths into the planned trajectory: <span class="mono">A<sup>τ</sup> = τA + (1−τ)ε</span>. Drag the slider to step through it. Illustration only, not model output.</figcaption>
+    </figure>
+  </div>
+
+  <div class="wrap">
+    <div class="stats" id="stats">
+      <div class="stat card" data-reveal>
+        <div class="stat-num"><span data-count="0.399" data-dec="3">0.399</span><small>s</small></div>
+        <div class="stat-lbl">End-to-end latency</div>
+        <div class="stat-sub">single A100 GPU</div>
+      </div>
+      <div class="stat card" data-reveal style="--d:1">
+        <div class="stat-num"><span data-count="10" data-dec="0">10</span><small>×</small></div>
+        <div class="stat-lbl">Faster than NVIDIA's OmniDrive</div>
+        <div class="stat-sub">4.08 s → 0.40 s</div>
+      </div>
+      <div class="stat card" data-reveal style="--d:2">
+        <div class="stat-num"><span data-count="0.31" data-dec="2">0.31</span><small>m</small></div>
+        <div class="stat-lbl">Avg. L2 on nuScenes</div>
+        <div class="stat-sub">best among compared methods</div>
+      </div>
+      <div class="stat card" data-reveal style="--d:3">
+        <div class="stat-num"><span data-count="72.5" data-dec="1">72.5</span><small>%</small></div>
+        <div class="stat-lbl">Fewer collisions on turns</div>
+        <div class="stat-sub">relative to OmniDrive</div>
+      </div>
+    </div>
+    <a class="scroll-cue" href="#overview" aria-label="Scroll to overview"><svg class="ic"><use href="#i-arrow-down"/></svg></a>
+  </div>
+</section>
+
+<!-- ============ OVERVIEW ============ -->
+<section class="section" id="overview">
+  <div class="wrap">
+    <header class="sec-head" data-reveal>
+      <div class="eyebrow"><span>01</span>Overview</div>
+      <h2>Reasoning is great. <span class="grad-text">Latency is not.</span></h2>
+      <p class="lede">Vision-Language-Action models bring world knowledge, reasoning and language to driving, but they add a lot of latency. That is a poor fit for high-frequency, safety-critical control.</p>
+    </header>
+
+    <div class="split">
+      <div class="split-text" data-reveal>
+        <div class="question">
+          <div class="q-label">Research question</div>
+          <p>Can a <strong>lightweight VLA</strong> keep trajectory planning <strong>on par with the state of the art</strong> while <strong>significantly speeding up</strong> trajectory generation?</p>
+        </div>
+        <ul class="rq">
+          <li><span class="rq-tag">RQ1</span><span>How can trajectory generation be decoupled from slow autoregressive decoding, while keeping language output?</span></li>
+          <li><span class="rq-tag">RQ2</span><span>How can explicit object geometry strengthen grounding and reduce trajectory–object collisions?</span></li>
+        </ul>
+        <p class="muted small">The challenges: one LLM pass per trajectory token, hallucinations from compressed visual tokens, and keeping text and actions consistent.</p>
+      </div>
+
+      <figure class="card chart-card" data-reveal style="--d:1">
+        <div class="chart-head">
+          <h3>Speed vs. accuracy</h3>
+          <p class="chart-take"><b>≈10× faster</b> than NVIDIA's OmniDrive, with lower L2 error.</p>
+          <p class="muted small">nuScenes open-loop · lower-left is better · hover or tap a point</p>
+        </div>
+        <div class="chart" id="tradeoffChart"></div>
+        <figcaption class="muted small">Inference time vs. average L2 error (Fig. 1 of the paper, single A100). Times for other methods are read from the paper's figure, so they are approximate (≈).</figcaption>
+      </figure>
+    </div>
+
+    <div class="contrib">
+      <article class="card contrib-card" data-reveal>
+        <div class="contrib-ic"><svg class="ic"><use href="#i-zap"/></svg></div>
+        <h3>Flow-matching trajectory head</h3>
+        <p>A transformer expert conditioned on the LLM's hidden states after a single prefill pass. Trajectory planning is decoupled from autoregressive text.</p>
+      </article>
+      <article class="card contrib-card" data-reveal style="--d:1">
+        <div class="contrib-ic"><svg class="ic"><use href="#i-box"/></svg></div>
+        <h3>Object-centric tokens</h3>
+        <p>The top-k detections (query, box, confidence) are injected into the LLM. This strengthens grounding and reduces collisions at negligible extra latency.</p>
+      </article>
+      <article class="card contrib-card" data-reveal style="--d:2">
+        <div class="contrib-ic"><svg class="ic"><use href="#i-message"/></svg></div>
+        <h3>Language on demand</h3>
+        <p>Scene analysis, action explanations and counterfactual reasoning are generated only when asked. They never block the planner.</p>
+      </article>
+    </div>
+
+    <details class="abstract card" data-reveal>
+      <summary><span>Read the abstract</span><svg class="ic"><use href="#i-arrow-down"/></svg></summary>
+      <p>The integration of Vision-Language Action (VLA) models into autonomous driving architectures promises enhanced interpretability and reasoning, but typically imposes significant computational latency, rendering them ill-suited for the high-frequency demands of safety-critical control. In this paper, we propose SmallDrive, a VLA model designed to condition fast future trajectory generation on compact multimodal representations. Our approach relies on two core contributions. First, we propose a transformer-based flow matching trajectory head conditioned on the output features of a lightweight language model. We decouple trajectory planning from autoregressive textual output, enabling the synthesis of precise trajectories while retaining the ability to generate auxiliary textual descriptions on demand. Second, building on a compact query-based visual bottleneck, we introduce object-centric tokens that inject instance-level geometry and confidence from the detection decoder into the language model, strengthening its grounding to improve textual outputs and reduce trajectory–object collisions at negligible additional latency. Experiments on the nuScenes dataset demonstrate that SmallDrive achieves planning performance on par with state-of-the-art open-loop methods while excelling in complex turning scenarios, and our flow-matching formulation improves end-to-end latency by 8.5× over its autoregressive counterpart.</p>
+    </details>
+  </div>
+</section>
+
+<!-- ============ METHOD ============ -->
+<section class="section section-alt" id="method">
+  <div class="wrap">
+    <header class="sec-head" data-reveal>
+      <div class="eyebrow"><span>02</span>Method</div>
+      <h2>Read once. <span class="grad-text">Plan fast.</span></h2>
+      <p class="lede">Multi-view images, text and navigation are fused by a compact 1.1B LLM. Its last hidden states drive a flow-matching expert that outputs a continuous trajectory. Text is generated only when you ask for it.</p>
+    </header>
+
+    <!-- Architecture -->
+    <div class="card arch-card" data-reveal>
+      <div class="arch-top">
+        <h3>Architecture</h3>
+        <div class="chips" role="group" aria-label="Highlight a part of the architecture">
+          <button class="chip is-on" data-stream="all" aria-pressed="true">All</button>
+          <button class="chip" data-stream="vision" aria-pressed="false"><i style="--c:#6366f1"></i>Vision &amp; objects</button>
+          <button class="chip" data-stream="text" aria-pressed="false"><i style="--c:#fb923c"></i>Language</button>
+          <button class="chip" data-stream="nav" aria-pressed="false"><i style="--c:#22c55e"></i>Navigation</button>
+          <button class="chip" data-stream="llm" aria-pressed="false"><i style="--c:#8b5cf6"></i>LLM core</button>
+          <button class="chip" data-stream="out" aria-pressed="false"><i style="--c:#ea580c"></i>Outputs</button>
+        </div>
+      </div>
+      <div class="arch-scroll" tabindex="0" aria-label="Architecture diagram, scrollable on small screens">
+        <div id="archDiagram" class="arch"></div>
+      </div>
+      <p class="swipe-hint muted small">Swipe sideways to see the full diagram</p>
+      <div class="arch-info" id="archInfo" aria-live="polite"></div>
+    </div>
+
+    <!-- Flow matching race -->
+    <div class="method-grid">
+      <div class="method-text" data-reveal>
+        <div class="kicker">Flow-matching trajectory expert</div>
+        <h3 class="h3-lg">One prefill pass instead of a token-by-token loop</h3>
+        <p>Autoregressive VLAs such as NVIDIA's OmniDrive write waypoints as text, one LLM pass per token. SmallDrive runs the LLM <strong>once</strong>. An 8-layer transformer expert then integrates a velocity field in <strong>10 Euler steps</strong>.</p>
+        <div class="eq">$$A_t^{\tau} = \tau A_t + (1-\tau)\,\epsilon,\qquad \epsilon \sim \mathcal{N}(0, I)$$</div>
+        <div class="eq">$$L^{\tau}(\theta) = \mathbb{E}\,\big\| v_\theta(A_t^{\tau}, H_t) - u(A_t^{\tau} \mid A_t) \big\|^2,\quad u = A_t - \epsilon$$</div>
+        <ul class="ticks">
+          <li><b>Condition:</b> hidden states <i>H<sub>t</sub></i> from the LLM's final decoder layer.</li>
+          <li><b>Expert:</b> causal self-attention over waypoints, cross-attention to <i>H<sub>t</sub></i>.</li>
+          <li><b>Inference:</b> 10 forward-Euler steps from a zero initial state, analogous to greedy decoding.</li>
+          <li>Continuous outputs avoid the quantization errors that discrete action tokens make on curves.</li>
+        </ul>
+      </div>
+
+      <div class="card race" id="race" data-reveal style="--d:1">
+        <div class="race-head">
+          <div>
+            <h3>Inference race</h3>
+            <p class="muted small">Played back in real time · single A100</p>
+          </div>
+          <button class="btn btn-sm btn-ghost" id="raceBtn" type="button"><svg class="ic"><use href="#i-play"/></svg>Run again</button>
+        </div>
+
+        <div class="race-row" data-row="omni">
+          <div class="race-lbl"><span>OmniDrive</span><small>NVIDIA · autoregressive</small></div>
+          <div class="race-track"><div class="race-bar" id="barOmni"></div></div>
+          <div class="race-time mono" id="timeOmni">0 ms</div>
+        </div>
+        <div class="race-row ours" data-row="small">
+          <div class="race-lbl"><span>SmallDrive</span><small>flow matching</small></div>
+          <div class="race-track"><div class="race-bar" id="barSmall"></div><div class="race-done" id="doneSmall" aria-hidden="true"><svg class="ic"><use href="#i-check"/></svg>Trajectory ready</div></div>
+          <div class="race-time mono" id="timeSmall">0 ms</div>
+        </div>
+        <div class="race-axis mono" aria-hidden="true"><span>0 s</span><span>1 s</span><span>2 s</span><span>3 s</span><span>4 s</span></div>
+
+        <ul class="legend" id="raceLegend"></ul>
+        <div class="race-verdict" id="raceVerdict"><strong class="grad-text">−3.38 s</strong> in trajectory generation alone (3482.71 → 101.04 ms)</div>
+        <p class="muted tiny">Segment widths show each stage's share of the measured stage times (Table 1). Totals are the measured end-to-end latencies: 4078.03 ms and 399.49 ms, averaged over 100 samples after 10 warm-up samples.</p>
+      </div>
+    </div>
+
+    <!-- Object-centric tokens -->
+    <div class="method-grid rev">
+      <div class="method-text" data-reveal>
+        <div class="kicker">Object-centric visual tokens</div>
+        <h3 class="h3-lg">Give the LLM explicit objects, not just a blurry scene</h3>
+        <p>Global scene tokens encode geometry only implicitly. SmallDrive adds the <strong>top-k = 50</strong> object queries from the detection head, together with their <strong>3D boxes and confidence scores</strong>, projected into the LLM by a dedicated MLP.</p>
+        <div class="eq">$$Q_o^{\text{top-}k} = \big[\,\tilde{Q}_o,\ \text{Bboxes},\ \text{Scores}\,\big],\quad k = 50$$</div>
+      </div>
+      <div class="card tokens" data-reveal style="--d:1">
+        <h3>562 visual tokens</h3>
+        <p class="muted small">Tap a segment</p>
+        <div class="tokbar" role="group" aria-label="Visual token composition">
+          <button class="tok tok-scene is-on" style="flex:256" data-tok="scene" aria-pressed="true"><span>256 scene</span></button>
+          <button class="tok tok-obj" style="flex:50" data-tok="obj" aria-pressed="false"><span>+50</span></button>
+          <button class="tok tok-lane" style="flex:256" data-tok="lane" aria-pressed="false"><span>256 lane</span></button>
+        </div>
+        <div class="tok-info" id="tokInfo" aria-live="polite"></div>
+
+        <h4 class="ablate-title">Effect of adding object & lane tokens <span class="muted">(12-epoch ablation)</span></h4>
+        <div class="ablate">
+          <div class="ab-metric">
+            <div class="ab-name">CIDEr <span class="muted">↑ higher is better</span></div>
+            <div class="ab-row"><span class="ab-k">Scene only</span><div class="ab-track"><i class="ab-bar base" style="--w:.869"></i></div><span class="mono">0.2302</span></div>
+            <div class="ab-row"><span class="ab-k">All tokens</span><div class="ab-track"><i class="ab-bar hi" style="--w:1"></i></div><span class="mono strong">0.2648</span></div>
+          </div>
+          <div class="ab-metric">
+            <div class="ab-name">Avg. collision <span class="muted">↓ lower is better</span></div>
+            <div class="ab-row"><span class="ab-k">Scene only</span><div class="ab-track"><i class="ab-bar base" style="--w:1"></i></div><span class="mono">0.299%</span></div>
+            <div class="ab-row"><span class="ab-k">All tokens</span><div class="ab-track"><i class="ab-bar hi" style="--w:.873"></i></div><span class="mono strong">0.261%</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ RESULTS ============ -->
+<section class="section" id="results">
+  <div class="wrap">
+    <header class="sec-head" data-reveal>
+      <div class="eyebrow"><span>03</span>Results</div>
+      <h2>On par with SOTA. <span class="grad-text">Best on hard turns.</span></h2>
+      <p class="lede">Open-loop planning on nuScenes and the hard Turning-nuScenes split. SmallDrive was not trained or fine-tuned on that split.</p>
+    </header>
+
+    <div class="card results" data-reveal>
+      <div class="tabs" role="tablist" aria-label="Result tables">
+        <button role="tab" id="tab-nusc" aria-controls="panel-nusc" aria-selected="true">nuScenes</button>
+        <button role="tab" id="tab-turn" aria-controls="panel-turn" aria-selected="false" tabindex="-1">Turning</button>
+        <button role="tab" id="tab-lat" aria-controls="panel-lat" aria-selected="false" tabindex="-1">Latency</button>
+        <button role="tab" id="tab-lang" aria-controls="panel-lang" aria-selected="false" tabindex="-1">Language</button>
+        <button role="tab" id="tab-abl" aria-controls="panel-abl" aria-selected="false" tabindex="-1">Ablations</button>
+      </div>
+
+      <div role="tabpanel" id="panel-nusc" aria-labelledby="tab-nusc" class="panel">
+        <div class="callouts">
+          <div class="callout"><b>0.31 m</b><span>lowest avg. L2 of all compared methods</span></div>
+          <div class="callout"><b>0.14 / 0.28 / 0.50 m</b><span>L2 at 1 / 2 / 3 s, best or tied-best at every horizon</span></div>
+        </div>
+        <div class="tbl-wrap" data-table="nusc"></div>
+        <p class="cap"><b>Table 2.</b> nuScenes (val) open-loop planning, ST-P3 metrics. <b>Bold</b> = best.</p>
+      </div>
+
+      <div role="tabpanel" id="panel-turn" aria-labelledby="tab-turn" class="panel" hidden>
+        <div class="callouts">
+          <div class="callout"><b>72.5%</b><span>relative collision reduction over OmniDrive</span></div>
+          <div class="callout"><b>0.72 m · 0.11%</b><span>best avg. L2 and avg. collision rate</span></div>
+        </div>
+        <div class="tbl-wrap" data-table="turn"></div>
+        <p class="cap"><b>Table 3.</b> Turning-nuScenes val, UniAD metrics. Not trained or fine-tuned on this subset: 0.20 m lower L2 and 0.29% lower collision rate than OmniDrive.</p>
+      </div>
+
+      <div role="tabpanel" id="panel-lat" aria-labelledby="tab-lat" class="panel" hidden>
+        <div class="callouts">
+          <div class="callout"><b>399 ms</b><span>end-to-end, vs. 4078 ms for OmniDrive</span></div>
+          <div class="callout"><b>34×</b><span>faster trajectory generation (3482.71 → 101.04 ms)</span></div>
+        </div>
+        <div class="tbl-wrap" data-table="lat"></div>
+        <p class="cap"><b>Table 1.</b> Averaged over 100 samples after 10 warm-up samples on a single NVIDIA A100 GPU.</p>
+      </div>
+
+      <div role="tabpanel" id="panel-lang" aria-labelledby="tab-lang" class="panel" hidden>
+        <div class="callouts">
+          <div class="callout"><b>3×</b><span>higher CIDEr than OmniDrive (0.0951 → 0.2857)</span></div>
+          <div class="callout"><b>0.3296</b><span>ROUGE-L, also higher</span></div>
+        </div>
+        <div class="tbl-wrap" data-table="lang"></div>
+        <p class="cap"><b>Table 4.</b> Language evaluation on the OmniDrive-nuScenes dataset.</p>
+      </div>
+
+      <div role="tabpanel" id="panel-abl" aria-labelledby="tab-abl" class="panel" hidden>
+        <h4 class="tbl-title">Flow matching vs. autoregressive decoding</h4>
+        <div class="tbl-wrap" data-table="ar"></div>
+        <p class="cap"><b>Table 7.</b> Same model, two trajectory decoders. Flow matching is more accurate and 8.5× faster (3.33 s → 0.39 s).</p>
+        <h4 class="tbl-title">Trajectory head</h4>
+        <div class="tbl-wrap" data-table="heads"></div>
+        <p class="cap"><b>Table 6.</b> Trajectory head ablation on Turning-nuScenes val (UniAD metrics).</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ EXAMPLES ============ -->
+<section class="section section-alt" id="examples">
+  <div class="wrap">
+    <header class="sec-head" data-reveal>
+      <div class="eyebrow"><span>04</span>Examples</div>
+      <h2>Ask it <span class="grad-text">why.</span></h2>
+      <p class="lede">The same model that plans the trajectory can describe the scene and explain its actions. We show where it works, and where it does not.</p>
+    </header>
+
+    <div class="seg" role="tablist" aria-label="Example type" data-reveal>
+      <button role="tab" aria-selected="true" data-qual="ok" id="seg-ok" aria-controls="qual-ok"><span class="seg-dot ok"></span>Correct outputs</button>
+      <button role="tab" aria-selected="false" data-qual="fail" id="seg-fail" aria-controls="qual-fail" tabindex="-1"><span class="seg-dot fail"></span>Failure cases</button>
+    </div>
+
+    <div class="qual-legend muted small" data-reveal>
+      <span><i class="sw sw-g"></i>Predicted trajectory / correct text</span>
+      <span><i class="sw sw-r"></i>Ground truth / wrong text</span>
+      <span class="hide-sm">Images: 6 camera views + front view</span>
+    </div>
+
+    <div class="qual-grid" id="qual-ok" role="tabpanel" aria-labelledby="seg-ok">
+      <article class="card qual" data-reveal>
+        <button class="qual-img" type="button" data-full="assets/img/qual_s1.webp" aria-label="Enlarge example 1">
+          <img src="assets/img/qual_s1-sm.webp" srcset="assets/img/qual_s1-sm.webp 760w, assets/img/qual_s1.webp 1358w" sizes="(min-width: 960px) 560px, 100vw" width="1358" height="470" alt="Six camera views with detected objects and a front view showing a predicted trajectory alongside parked cars." loading="lazy" decoding="async">
+          <span class="zoom"><svg class="ic"><use href="#i-zoom"/></svg></span>
+        </button>
+        <div class="qa">
+          <p class="q">What should be your next move and why?</p>
+          <p class="a">“…proceed at a <mark class="g">moderate speed</mark> while maintaining your lane… remain vigilant for any pedestrians that may emerge from between the <mark class="g">parked cars on the right</mark>.”</p>
+        </div>
+      </article>
+      <article class="card qual" data-reveal style="--d:1">
+        <button class="qual-img" type="button" data-full="assets/img/qual_s2.webp" aria-label="Enlarge example 2">
+          <img src="assets/img/qual_s2-sm.webp" srcset="assets/img/qual_s2-sm.webp 760w, assets/img/qual_s2.webp 1306w" sizes="(min-width: 960px) 560px, 100vw" width="1306" height="468" alt="Camera views and a front view with a car ahead on the left and pedestrians on the right." loading="lazy" decoding="async">
+          <span class="zoom"><svg class="ic"><use href="#i-zoom"/></svg></span>
+        </button>
+        <div class="qa">
+          <p class="q">Are there any traffic elements that might influence your driving in this situation?</p>
+          <p class="a">“…a <mark class="g">moving car in the front left</mark>, traveling in the <mark class="g">same direction as you</mark>… <mark class="g">multiple pedestrians</mark> moving in the <mark class="g">front right</mark>…”</p>
+        </div>
+      </article>
+    </div>
+
+    <div class="qual-grid" id="qual-fail" role="tabpanel" aria-labelledby="seg-fail" hidden>
+      <article class="card qual">
+        <button class="qual-img" type="button" data-full="assets/img/qual_f1.webp" aria-label="Enlarge failure example 1">
+          <img src="assets/img/qual_f1-sm.webp" srcset="assets/img/qual_f1-sm.webp 760w, assets/img/qual_f1.webp 1320w" sizes="(min-width: 960px) 560px, 100vw" width="1320" height="474" alt="Camera views and a front view of a road with predicted and ground-truth trajectories." loading="lazy" decoding="async">
+          <span class="zoom"><svg class="ic"><use href="#i-zoom"/></svg></span>
+        </button>
+        <div class="qa">
+          <p class="q">What's your next action and why?</p>
+          <p class="a">“…prepare for a <mark class="g">left turn</mark>. This is because the road <mark class="r">curves gently to the right</mark>, and there is a <mark class="r">‘SLOW’ marking</mark> on the road…”</p>
+          <p class="fail-type"><svg class="ic"><use href="#i-alert"/></svg>Visual grounding failure: hallucinated scene elements</p>
+        </div>
+      </article>
+      <article class="card qual">
+        <button class="qual-img" type="button" data-full="assets/img/qual_f2.webp" aria-label="Enlarge failure example 2">
+          <img src="assets/img/qual_f2-sm.webp" srcset="assets/img/qual_f2-sm.webp 760w, assets/img/qual_f2.webp 1345w" sizes="(min-width: 960px) 560px, 100vw" width="1345" height="477" alt="Camera views and a front view of an intersection with a traffic light." loading="lazy" decoding="async">
+          <span class="zoom"><svg class="ic"><use href="#i-zoom"/></svg></span>
+        </button>
+        <div class="qa">
+          <p class="q">What should be your next move and why?</p>
+          <p class="a">“…make <mark class="g">a right turn at the intersection</mark>… <mark class="g">green traffic light</mark>… <mark class="r">presence of pedestrians on the sidewalks</mark> also necessitates vigilance…”</p>
+          <p class="fail-type"><svg class="ic"><use href="#i-alert"/></svg>Causal disconnect: safe trajectory, incorrect explanation</p>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ============ TAKEAWAYS ============ -->
+<section class="section" id="takeaways">
+  <div class="wrap">
+    <header class="sec-head" data-reveal>
+      <div class="eyebrow"><span>05</span>Takeaways</div>
+      <h2>Small model. <span class="grad-text">Real-time ambitions.</span></h2>
+    </header>
+
+    <div class="take-grid">
+      <article class="card take" data-reveal>
+        <div class="take-ic good"><svg class="ic"><use href="#i-target"/></svg></div>
+        <h3>Findings</h3>
+        <ul>
+          <li>A <b>1.1B LLM</b> is enough for planning on par with state-of-the-art open-loop methods.</li>
+          <li>Trajectory generation drops from <b>3482.71 → 101.04 ms</b>, which makes the model 8.5× faster end-to-end than its autoregressive counterpart.</li>
+          <li>Strongest results are on <b>complex turning scenarios</b>.</li>
+        </ul>
+      </article>
+      <article class="card take" data-reveal style="--d:1">
+        <div class="take-ic warn"><svg class="ic"><use href="#i-alert"/></svg></div>
+        <h3>Limitations</h3>
+        <ul>
+          <li>Evaluated with <b>open-loop metrics only</b>.</li>
+          <li>Generated text can <b>misalign</b> with the executed trajectory.</li>
+          <li>SFT is limited by data bias, annotation noise and visual grounding.</li>
+        </ul>
+      </article>
+    </div>
+
+    <div class="card roadmap" data-reveal>
+      <h3><svg class="ic"><use href="#i-flag"/></svg>Roadmap</h3>
+      <ol class="tl">
+        <li class="done"><span class="tl-state">Done</span><b>Efficient VLA planner</b><span>Flow-matching head and object-centric tokens, published at GCPR 2026.</span></li>
+        <li class="next"><span class="tl-state">Next</span><b>Closed-loop evaluation</b><span>Reactive simulators, beyond open-loop metrics.</span></li>
+        <li><span class="tl-state">Planned</span><b>Language–trajectory integration</b><span>Keep explanations consistent with the executed trajectory.</span></li>
+        <li><span class="tl-state">Planned</span><b>RL post-training</b><span>Overcome SFT limits: data bias, annotation noise, visual grounding.</span></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- ============ PUBLICATIONS & CITE ============ -->
+<section class="section section-alt" id="publications">
+  <div class="wrap narrow">
+    <header class="sec-head center" data-reveal>
+      <div class="eyebrow"><span>06</span>Publications</div>
+      <h2>Publications</h2>
+    </header>
+    <ol class="pubs" data-reveal>
+      <li class="card pub">
+        <div class="pub-tags"><span class="pub-tag venue">GCPR 2026</span></div>
+        <h3>SmallDrive: An Efficient Vision-Language-Action Model for Autonomous Driving via Flow Matching</h3>
+        <p>A. Poibrenski, F. Nozarian, V. Abdelzad, M. Klusch, C. Müller, P. Slusallek</p>
+      </li>
+      <li class="card pub">
+        <div class="pub-tags"><span class="pub-tag">Master's thesis</span><span class="pub-tag soft">Yet to be published · 2027</span></div>
+        <h3>LatentCast: Per-Agent Latent Forecasting for Planning</h3>
+        <p>A. Dabbiru Kashyap, F. Nozarian, K. Schmenn, P. Burggräf, P. Slusallek</p>
+      </li>
+      <li class="card pub">
+        <div class="pub-tags"><span class="pub-tag">Thesis</span><span class="pub-tag soft">Unpublished</span></div>
+        <h3>Integrating Symbolic BEV Features into VLMs for Autonomous Driving</h3>
+        <p>A. Campayo Fernández, F. Nozarian, P. Slusallek, C. Müller</p>
+      </li>
+    </ol>
+
+    <h3 class="cite-title" id="cite" data-reveal>Cite SmallDrive</h3>
+    <div class="card bib" data-reveal>
+      <button class="btn btn-sm btn-ghost copy-btn" id="copyBib" type="button"><svg class="ic ic-copy"><use href="#i-copy"/></svg><svg class="ic ic-check"><use href="#i-check"/></svg><span>Copy</span></button>
+<pre id="bibtex"><code>@inproceedings{poibrenski2026smalldrive,
+  title     = {SmallDrive: An Efficient Vision-Language-Action Model
+               for Autonomous Driving via Flow Matching},
+  author    = {Poibrenski, Atanas and Nozarian, Farzad and
+               Abdelzad, Vahdat and Klusch, Matthias and
+               M{\"u}ller, Christian and Slusallek, Philipp},
+  booktitle = {DAGM German Conference on Pattern Recognition (GCPR)},
+  year      = {2026}
+}</code></pre>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<!-- ============ FOOTER ============ -->
+<footer class="footer">
+  <div class="wrap">
+    <div class="partners" data-reveal>
+      <figure><figcaption>Research partner</figcaption><img src="assets/img/dfki.webp" width="600" height="162" alt="DFKI: German Research Center for Artificial Intelligence" ></figure>
+      <figure><figcaption>Industry partner</figcaption><img src="assets/img/vw.webp" width="400" height="157" alt="Volkswagen" ></figure>
+      <figure><figcaption>Funding</figcaption><img src="assets/img/bmftr.webp" width="500" height="320" alt="With funding from the Federal Ministry of Research, Technology and Space" ></figure>
+      <figure><figcaption>Programme</figcaption><img src="assets/img/swc.webp" width="360" height="412" alt="Software Campus" ></figure>
+    </div>
+    <div class="foot-row">
+      <span>© 2026 The authors · SmallDrive</span>
+      <a href="#top">Back to top ↑</a>
+    </div>
+  </div>
+</footer>
+
+<!-- Lightbox -->
+<dialog class="lightbox" id="lightbox" aria-label="Enlarged example image">
+  <button class="icon-btn lb-close" id="lbClose" type="button" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+  <div class="lb-scroll"><img id="lbImg" alt=""></div>
+  <p class="lb-hint muted small">Scroll or pinch to explore · Esc to close</p>
+</dialog>
+
+<noscript><style>[data-reveal]{opacity:1!important;transform:none!important}</style></noscript>
+</body>
+</html>
